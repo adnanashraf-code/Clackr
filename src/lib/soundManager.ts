@@ -1,5 +1,6 @@
 class SoundSynthesizer {
   private ctx: AudioContext | null = null;
+  private outputNode: AudioNode | null = null;
 
   // Mechanical OGG buffer — decoded into memory on first use
   private mechBuffer: AudioBuffer | null = null;
@@ -26,6 +27,7 @@ class SoundSynthesizer {
       if (AudioCtx) {
         try {
           this.ctx = new AudioCtx();
+          this.ensureOutputNode();
           this.loadMechBuffer();
         } catch (e) {
           // Silent catch for environments without Web Audio API support
@@ -48,6 +50,23 @@ class SoundSynthesizer {
     window.addEventListener("touchstart", earlyResume);
   }
 
+  // Lazily wire a transparent brick-wall limiter to prevent digital clipping on loud peaks
+  private ensureOutputNode() {
+    if (!this.ctx || this.outputNode) return;
+    try {
+      const compressor = this.ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-3, this.ctx.currentTime);
+      compressor.knee.setValueAtTime(6, this.ctx.currentTime);
+      compressor.ratio.setValueAtTime(12, this.ctx.currentTime);
+      compressor.attack.setValueAtTime(0.002, this.ctx.currentTime);
+      compressor.release.setValueAtTime(0.08, this.ctx.currentTime);
+      compressor.connect(this.ctx.destination);
+      this.outputNode = compressor;
+    } catch (err) {
+      this.outputNode = this.ctx.destination;
+    }
+  }
+
   // ── AudioContext bootstrap ─────────────────────────────────────────────────
   private initCtx(): boolean {
     if (typeof window === "undefined") return false;
@@ -62,6 +81,8 @@ class SoundSynthesizer {
       }
     }
 
+    this.ensureOutputNode();
+
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
     }
@@ -75,7 +96,7 @@ class SoundSynthesizer {
     if (!this.ctx) return;
 
     this.mechLoading = true;
-    const urls = ["/sounds/mechanical.ogg", "/my sound.ogg", "/my%20sound.ogg"];
+    const urls = ["/sounds/mechanical.ogg"];
     for (const url of urls) {
       try {
         const res = await fetch(url);
@@ -109,7 +130,7 @@ class SoundSynthesizer {
 
   // ── Play OGG buffer (one click slice) ─────────────────────────────────────
   private playMechFromBuffer(volume: number, key: string, startAt: number): boolean {
-    if (!this.ctx || !this.mechBuffer) return false;
+    if (!this.ctx || !this.mechBuffer || !this.outputNode) return false;
     const ctx = this.ctx;
     const buf = this.mechBuffer;
 
@@ -145,7 +166,7 @@ class SoundSynthesizer {
     gain.gain.linearRampToValueAtTime(0, startAt + playDuration);
 
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.outputNode);
     source.start(startAt, offset, playDuration);
     return true;
   }
@@ -157,13 +178,14 @@ class SoundSynthesizer {
     key: string = ""
   ) {
     try {
-      if (!this.initCtx() || !this.ctx) return;
+      if (!this.initCtx() || !this.ctx || !this.outputNode) return;
       const ctx = this.ctx;
 
       if (!this.soundEnabled) return;
 
       const activeType = type || this.soundType;
       const activeVolume = volume !== undefined ? volume : this.soundVolume;
+      if (activeVolume <= 0) return;
 
       // Schedule almost immediately (3ms buffer for audio graph setup)
       const now = ctx.currentTime + 0.003;
@@ -179,7 +201,7 @@ class SoundSynthesizer {
       // ── Clack ─────────────────────────────────────────────────────────────
       if (activeType === "clack") {
         const osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.connect(gain); gain.connect(ctx.destination);
+        osc.connect(gain); gain.connect(this.outputNode);
         osc.type = "sine";
         if (key === " ") {
           osc.frequency.setValueAtTime(650 * rf, now);
@@ -205,7 +227,7 @@ class SoundSynthesizer {
       // ── Bubble ────────────────────────────────────────────────────────────
       else if (activeType === "bubble") {
         const osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.connect(gain); gain.connect(ctx.destination);
+        osc.connect(gain); gain.connect(this.outputNode);
         osc.type = "sine";
         if (key === " ") {
           osc.frequency.setValueAtTime(140 * rf, now);
@@ -231,7 +253,7 @@ class SoundSynthesizer {
       // ── Error ─────────────────────────────────────────────────────────────
       else if (activeType === "error") {
         const osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.connect(gain); gain.connect(ctx.destination);
+        osc.connect(gain); gain.connect(this.outputNode);
         osc.type = "square";
         osc.frequency.setValueAtTime(135, now);
         gain.gain.setValueAtTime(activeVolume * 0.2, now);

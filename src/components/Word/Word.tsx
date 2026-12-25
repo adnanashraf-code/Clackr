@@ -1,11 +1,12 @@
 "use client";
 
 import React, { memo } from "react";
-import { useSelector } from "react-redux";
-import { RootState } from "@/store/store";
 
 interface WordProps {
-  index: number;
+  word: string;
+  isActive: boolean;
+  isCompleted: boolean;
+  typed: string;
 }
 
 // Static CSS class constants defined outside render loop to eliminate string allocation overhead
@@ -14,22 +15,13 @@ const CLASS_CORRECT = "text-clackr-correct font-medium";
 const CLASS_ERROR = "text-clackr-error font-black border-b-[2.5px] border-clackr-error bg-clackr-error/30 rounded-[2px] px-[1.5px] shadow-sm";
 const CLASS_EXTRA = "text-clackr-error font-black border-b-[2.5px] border-clackr-error bg-clackr-error/40 rounded-[2px] px-[2px] shadow-sm";
 
-const Word = memo(function Word({ index }: WordProps) {
-  const word = useSelector((state: RootState) => state.test.words[index] || "");
-  const isActive = useSelector((state: RootState) => state.test.currentWordIndex === index);
-  const isCompleted = useSelector((state: RootState) => state.test.currentWordIndex > index);
-  
-  const typed = useSelector((state: RootState) => {
-    if (index === state.test.currentWordIndex) {
-      return state.test.typedInput;
-    }
-    return state.test.typedWords[index] || "";
-  });
-
+const Word = memo(function Word({ word, isActive, isCompleted, typed }: WordProps) {
   const hasErrors = isCompleted && typed !== word;
 
   // Render normal characters
-  const letters = word.split("").map((char, charIdx) => {
+  const letters = [];
+  for (let charIdx = 0; charIdx < word.length; charIdx++) {
+    const char = word[charIdx];
     const wasTyped = charIdx < typed.length;
     const isCharCorrect = wasTyped && typed[charIdx] === char;
     const charClass = wasTyped
@@ -40,7 +32,7 @@ const Word = memo(function Word({ index }: WordProps) {
 
     const isCaretHere = isActive && charIdx === typed.length;
 
-    return (
+    letters.push(
       <span 
         key={charIdx} 
         id={isCaretHere ? "active-char" : undefined} 
@@ -49,7 +41,7 @@ const Word = memo(function Word({ index }: WordProps) {
         <span className={charClass}>{char}</span>
       </span>
     );
-  });
+  }
 
   // Render extra characters if typed text is longer than the word
   const extraLetters = [];

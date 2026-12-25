@@ -90,10 +90,8 @@ export function useTypingEngine(inputRef: React.RefObject<HTMLInputElement | nul
     }
   }, [dispatch, mode, difficulty, punctuation, numbers, capitals, wordCount, inputRef]);
 
-  // Generate words on initial load or config change
-  useEffect(() => {
-    handleReset();
-  }, [handleReset]);
+  // Keep word generation controlled from page.tsx so remounts (e.g. Restart) preserve the word list
+  // while keeping handleReset exported for callers that explicitly request a fresh pool.
 
   // Keystroke Handler
   const handleKeyDown = useCallback(
@@ -168,42 +166,72 @@ export function useTypingEngine(inputRef: React.RefObject<HTMLInputElement | nul
       }
 
       if (newValue.length > prevValue.length) {
-        // New character(s) typed (e.g. Gboard autocomplete or letter insertion)
+        // New character(s) typed (e.g. Gboard autocomplete, trailing space, or paste)
         const addedChars = newValue.slice(prevValue.length);
+        let runningInput = prevValue;
+        let runningWordIdx = currentWordIndexRef.current;
+
         for (const char of addedChars) {
-          const activeWord = wordsRef.current[currentWordIndexRef.current] || "";
+          if (runningWordIdx >= wordsRef.current.length) {
+            break;
+          }
+          const activeWord = wordsRef.current[runningWordIdx] || "";
           if (char === " ") {
-            const isWordCorrect = prevValue === activeWord;
+            // Ignore leading/consecutive spaces (matches testSlice.ts)
+            if (runningInput.length === 0) {
+              continue;
+            }
+            const isWordCorrect = runningInput === activeWord;
             dispatch(typeChar(" "));
             playKeystrokeSound(isWordCorrect, " ");
+            runningInput = "";
+            runningWordIdx += 1;
           } else {
-            const expectedChar = activeWord[prevValue.length];
+            const expectedChar = activeWord[runningInput.length];
             const isCorrect = char === expectedChar;
             dispatch(typeChar(char));
             playKeystrokeSound(isCorrect, char);
+            runningInput += char;
+
+            // Stop if last word completed (matches testSlice.ts auto-finish)
+            if (
+              runningWordIdx === wordsRef.current.length - 1 &&
+              runningInput === activeWord
+            ) {
+              break;
+            }
           }
         }
+
+        // Keep refs immediately in sync for back-to-back input events in the same frame
+        typedInputRef.current = runningInput;
+        currentWordIndexRef.current = runningWordIdx;
       } else if (newValue.length < prevValue.length) {
         // Backspace pressed on soft keyboard
         const deleteCount = prevValue.length - newValue.length;
         for (let i = 0; i < deleteCount; i++) {
           dispatch(backspace());
-          playKeystrokeSound(true, "Backspace");
         }
+        playKeystrokeSound(true, "Backspace");
+        typedInputRef.current = newValue;
       }
     },
     [dispatch, playKeystrokeSound]
   );
 
-  // Timer & WPM History tracker Interval
+  // Drift-free wall-clock Timer & WPM History tracker (synced with TypingArea displayTimer)
   useEffect(() => {
     if (status !== "running" || !startTime) return;
 
-    let secondsElapsed = 0;
-    
+    let lastRecordedSecond = 0;
+
     const interval = setInterval(() => {
-      secondsElapsed += 1;
-      
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      if (elapsed <= lastRecordedSecond) return;
+
+      lastRecordedSecond = elapsed;
+      const recordedTime = mode === "time" ? Math.min(elapsed, duration) : elapsed;
+
       // Calculate current stats for history point
       const { correct } = getCharStats(
         wordsRef.current,
@@ -212,23 +240,23 @@ export function useTypingEngine(inputRef: React.RefObject<HTMLInputElement | nul
         currentWordIndexRef.current
       );
 
-      const currentWpm = calculateWpm(correct, secondsElapsed);
-      const currentRaw = calculateRawWpm(totalKeystrokesRef.current, secondsElapsed);
+      const currentWpm = calculateWpm(correct, recordedTime);
+      const currentRaw = calculateRawWpm(totalKeystrokesRef.current, recordedTime);
 
       dispatch(
         recordHistoryPoint({
-          time: secondsElapsed,
+          time: recordedTime,
           wpm: currentWpm,
           rawWpm: currentRaw,
         })
       );
 
       // Finish conditions for Time mode
-      if (mode === "time" && secondsElapsed >= duration) {
+      if (mode === "time" && elapsed >= duration) {
         dispatch(finishTest());
         clearInterval(interval);
       }
-    }, 1000);
+    }, 250);
 
     return () => clearInterval(interval);
   }, [status, startTime, mode, duration, dispatch]);

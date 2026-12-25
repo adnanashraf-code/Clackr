@@ -1,23 +1,28 @@
 "use client";
 
 import React, { useRef, useState, useEffect, useCallback, useMemo } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { RootState } from "@/store/store";
 import Word from "../Word/Word";
 import { useTypingEngine } from "@/hooks/useTypingEngine";
 import { RotateCcw, Keyboard as KeyIcon } from "lucide-react";
+
+const WINDOW_SIZE = 100;
+const WINDOW_ADVANCE_THRESHOLD = 60;
+const WINDOW_ADVANCE_STEP = 40;
+const WINDOW_BACK_BUFFER = 20;
 
 interface TypingAreaProps {
   onRestart: () => void;
 }
 
 export default function TypingArea({ onRestart }: TypingAreaProps) {
-  const dispatch = useDispatch();
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const caretRef = useRef<HTMLDivElement>(null);
   const [isFocused, setIsFocused] = useState(true);
   const [localTimer, setLocalTimer] = useState(0);
-  const [caretPos, setCaretPos] = useState({ left: 0, top: 0, height: 24 });
+  const [windowStart, setWindowStart] = useState(0);
   const [isRotating, setIsRotating] = useState(false);
 
   const handleRestartClick = useCallback(() => {
@@ -30,6 +35,7 @@ export default function TypingArea({ onRestart }: TypingAreaProps) {
 
   // Granular Redux selectors to optimize rendering and prevent unnecessary keystroke re-renders
   const words = useSelector((state: RootState) => state.test.words);
+  const typedWords = useSelector((state: RootState) => state.test.typedWords);
   const status = useSelector((state: RootState) => state.test.status);
   const mode = useSelector((state: RootState) => state.test.mode);
   const duration = useSelector((state: RootState) => state.test.duration);
@@ -60,6 +66,90 @@ export default function TypingArea({ onRestart }: TypingAreaProps) {
     }
   }, []);
 
+  // Keep a chunked sliding window of rendered words (~100 max instead of 800)
+  useEffect(() => {
+    if (currentWordIndex === 0) {
+      setWindowStart((prev) => (prev === 0 ? prev : 0));
+      return;
+    }
+
+    setWindowStart((prev) => {
+      if (currentWordIndex < prev) {
+        return Math.max(0, currentWordIndex - WINDOW_BACK_BUFFER);
+      }
+      if (
+        currentWordIndex - prev >= WINDOW_ADVANCE_THRESHOLD &&
+        prev + WINDOW_SIZE < words.length
+      ) {
+        return Math.max(
+          0,
+          Math.min(
+            words.length - WINDOW_SIZE,
+            Math.max(prev + WINDOW_ADVANCE_STEP, currentWordIndex - WINDOW_BACK_BUFFER)
+          )
+        );
+      }
+      return prev;
+    });
+  }, [currentWordIndex, words.length]);
+
+  // Reset window when a brand new word list is loaded
+  useEffect(() => {
+    setWindowStart(0);
+  }, [words]);
+
+  const visibleEnd = Math.min(words.length, windowStart + WINDOW_SIZE);
+  const visibleWords = useMemo(
+    () => words.slice(windowStart, visibleEnd),
+    [words, windowStart, visibleEnd]
+  );
+
+  // Direct DOM caret updater (zero React re-render per keystroke)
+  const updateCaret = useCallback(() => {
+    const container = containerRef.current;
+    const caret = caretRef.current;
+    if (!container || !caret) return;
+
+    const activeEl = container.querySelector("#active-char") as HTMLElement | null;
+    const wrapper = container.parentElement; // The `relative p-2` wrapper that positions the caret
+    if (!activeEl || !wrapper) return;
+
+    const activeRect = activeEl.getBoundingClientRect();
+    const wrapperRect = wrapper.getBoundingClientRect();
+
+    const leftOffset = activeRect.left - wrapperRect.left;
+    const topOffset = activeRect.top - wrapperRect.top;
+    const elementHeight = activeRect.height || 26;
+
+    caret.style.height = `${elementHeight - 4}px`;
+    caret.style.transform = `translate3d(${leftOffset + 2}px, ${topOffset + 1.5}px, 0)`;
+  }, []);
+
+  // Register resize and font-ready listeners once on mount
+  useEffect(() => {
+    let rafId: number | undefined;
+    let isCancelled = false;
+
+    const scheduleCaretUpdate = () => {
+      if (rafId !== undefined) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(updateCaret);
+    };
+
+    window.addEventListener("resize", scheduleCaretUpdate);
+
+    if (typeof document !== "undefined" && document.fonts) {
+      document.fonts.ready.then(() => {
+        if (!isCancelled) scheduleCaretUpdate();
+      });
+    }
+
+    return () => {
+      isCancelled = true;
+      if (rafId !== undefined) cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", scheduleCaretUpdate);
+    };
+  }, [updateCaret]);
+
   // Combined scroll + caret positioning: scroll FIRST (instant), then measure caret
   useEffect(() => {
     const container = containerRef.current;
@@ -69,7 +159,11 @@ export default function TypingArea({ onRestart }: TypingAreaProps) {
       if (currentWordIndex === 0) {
         container.scrollTop = 0;
       } else {
-        const activeWordEl = container.children[currentWordIndex] as HTMLElement;
+        const localIndex = currentWordIndex - windowStart;
+        const activeWordEl =
+          localIndex >= 0 && localIndex < container.children.length
+            ? (container.children[localIndex] as HTMLElement)
+            : null;
         if (activeWordEl) {
           const wordTop = activeWordEl.offsetTop;
           if (wordTop > 90) {
@@ -82,42 +176,9 @@ export default function TypingArea({ onRestart }: TypingAreaProps) {
     }
 
     // ── Step 2: Measure caret position on next frame (after scroll settles) ──
-    const handleUpdateCaret = () => {
-      const activeEl = container?.querySelector("#active-char") as HTMLElement;
-      const wrapper = container?.parentElement; // The `relative p-2` wrapper that positions the caret
-      if (!activeEl || !container || !wrapper) return;
-
-      const activeRect = activeEl.getBoundingClientRect();
-      const wrapperRect = wrapper.getBoundingClientRect();
-
-      const leftOffset = activeRect.left - wrapperRect.left;
-      const topOffset = activeRect.top - wrapperRect.top;
-      const elementHeight = activeRect.height || 26;
-
-      setCaretPos({
-        left: leftOffset + 2,
-        top: topOffset + 1.5,
-        height: elementHeight - 4,
-      });
-    };
-
-    const animId = requestAnimationFrame(handleUpdateCaret);
-    window.addEventListener("resize", handleUpdateCaret);
-
-    // Re-measure after custom fonts finish loading
-    let fontRafId: number | undefined;
-    if (typeof document !== "undefined" && document.fonts) {
-      document.fonts.ready.then(() => {
-        fontRafId = requestAnimationFrame(handleUpdateCaret);
-      });
-    }
-
-    return () => {
-      cancelAnimationFrame(animId);
-      if (fontRafId !== undefined) cancelAnimationFrame(fontRafId);
-      window.removeEventListener("resize", handleUpdateCaret);
-    };
-  }, [typedInput, currentWordIndex, status]);
+    const animId = requestAnimationFrame(updateCaret);
+    return () => cancelAnimationFrame(animId);
+  }, [typedInput, currentWordIndex, status, windowStart, fontFamily, keyboardSize, keyboardEnabled, updateCaret]);
 
   // Re-focus helpers
   const handleFocus = useCallback(() => setIsFocused(true), []);
@@ -284,24 +345,40 @@ export default function TypingArea({ onRestart }: TypingAreaProps) {
             ref={containerRef}
             className={`w-full max-w-6xl mx-auto flex flex-wrap gap-x-[10px] gap-y-0 ${containerHeightClass} overflow-hidden leading-tight px-1 select-none ${fontFamily} ${!isFocused ? "blur-[3px] select-none pointer-events-none" : ""}`}
           >
-            {words.map((_, idx) => (
-              <Word key={`word-${idx}`} index={idx} />
-            ))}
+            {visibleWords.map((word, offset) => {
+              const globalIdx = windowStart + offset;
+              const isActive = globalIdx === currentWordIndex;
+              const isCompleted = globalIdx < currentWordIndex;
+              const typed = isActive
+                ? typedInput
+                : isCompleted
+                ? typedWords[globalIdx] || ""
+                : "";
+
+              return (
+                <Word
+                  key={`word-${globalIdx}`}
+                  word={word}
+                  isActive={isActive}
+                  isCompleted={isCompleted}
+                  typed={typed}
+                />
+              );
+            })}
           </div>
 
-          {/* Dynamic Smooth Caret — only visible while typing */}
-          {isFocused && status === "running" && (
-            <div 
-              className="absolute w-[2.5px] bg-clackr-accent rounded-full pointer-events-none z-10"
-              style={{
-                left: 0,
-                top: 0,
-                height: `${caretPos.height}px`,
-                transform: `translate3d(${caretPos.left}px, ${caretPos.top}px, 0)`,
-                transition: "transform 130ms cubic-bezier(0.075, 0.82, 0.165, 1), height 100ms ease",
-              }}
-            />
-          )}
+          {/* Dynamic Smooth Caret — always mounted so ref pre-positions before keystroke #1 */}
+          <div
+            ref={caretRef}
+            className="absolute w-[2.5px] bg-clackr-accent rounded-full pointer-events-none z-10"
+            style={{
+              left: 0,
+              top: 0,
+              height: "22px",
+              opacity: isFocused && status === "running" ? 1 : 0,
+              transition: "transform 130ms cubic-bezier(0.075, 0.82, 0.165, 1), height 100ms ease, opacity 120ms ease",
+            }}
+          />
         </div>
 
         {/* Restart Button Shortcut indicator */}

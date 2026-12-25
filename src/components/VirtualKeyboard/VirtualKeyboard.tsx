@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, createContext, useMemo, useCallback } from "react";
+import React, { useEffect, useState, createContext, useCallback } from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store/store";
 import Key from "./Key";
@@ -58,8 +58,24 @@ const SYMBOL_MAP: Record<string, string> = {
 };
 
 export default function VirtualKeyboard() {
-  const { keyboardEnabled, keyboardSize } = useSelector((state: RootState) => state.settings);
-  const { words, currentWordIndex, typedInput, status } = useSelector((state: RootState) => state.test);
+  const keyboardEnabled = useSelector((state: RootState) => state.settings.keyboardEnabled);
+  const keyboardSize = useSelector((state: RootState) => state.settings.keyboardSize);
+  const isFinished = useSelector((state: RootState) => state.test.status === "finished");
+  // Derive only the expected next character so timer ticks / wpmHistory never re-render the keyboard
+  const nextChar = useSelector((state: RootState) => {
+    const { status, words, currentWordIndex, typedInput } = state.test;
+    if (status === "idle") {
+      return words[0]?.charAt(0) || "";
+    }
+    if (status === "running") {
+      const activeWord = words[currentWordIndex] || "";
+      if (typedInput.length < activeWord.length) {
+        return activeWord[typedInput.length];
+      }
+      return " ";
+    }
+    return "";
+  });
   const [pressedKeys, setPressedKeys] = useState<Set<string>>(new Set());
   const [scale, setScale] = useState(1);
   const [mounted, setMounted] = useState(false);
@@ -68,6 +84,11 @@ export default function VirtualKeyboard() {
 
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!keyboardEnabled || isFinished) return;
+
     const updateScale = () => {
       const keyboardHeight = 6 * config.height + 60;
       const containerWidth = 16 * config.keyWidthMult - config.keyGap + 12;
@@ -86,10 +107,15 @@ export default function VirtualKeyboard() {
     updateScale();
     window.addEventListener("resize", updateScale);
     return () => window.removeEventListener("resize", updateScale);
-  }, [config]);
+  }, [config, keyboardEnabled, isFinished]);
 
-  // Listen to physical keystrokes for visual bottom-out pressing
+  // Listen to physical keystrokes only while the keyboard is active & visible
   useEffect(() => {
+    if (!keyboardEnabled || isFinished) {
+      setPressedKeys((prev) => (prev.size === 0 ? prev : new Set()));
+      return;
+    }
+
     const handleKeyDown = (e: KeyboardEvent) => {
       const rawKey = e.key.toLowerCase();
       const targetKey = rawKey === " " ? "space" : rawKey;
@@ -114,28 +140,20 @@ export default function VirtualKeyboard() {
       });
     };
 
+    // Release any pressed keys when window loses focus (e.g., Alt+Tab)
+    const handleBlur = () => {
+      setPressedKeys((prev) => (prev.size === 0 ? prev : new Set()));
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", handleBlur);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", handleBlur);
     };
-  }, []);
-
-  // Determine expected next character to highlight (memoized)
-  const nextChar = useMemo(() => {
-    if (status === "idle") {
-      return words[0]?.charAt(0) || "";
-    }
-    if (status === "running") {
-      const activeWord = words[currentWordIndex] || "";
-      if (typedInput.length < activeWord.length) {
-        return activeWord[typedInput.length];
-      }
-      return " "; // Space expected
-    }
-    return "";
-  }, [status, words, currentWordIndex, typedInput]);
+  }, [keyboardEnabled, isFinished]);
 
   // Determine if a key should highlight
   const shouldHighlight = useCallback(
@@ -184,7 +202,7 @@ export default function VirtualKeyboard() {
     [pressedKeys]
   );
 
-  if (!keyboardEnabled || status === "finished") return null;
+  if (!keyboardEnabled || isFinished) return null;
   if (!mounted) {
     return <div className="hidden lg:block w-full h-[324px] opacity-0" />;
   }

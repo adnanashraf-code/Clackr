@@ -18,8 +18,6 @@ const fontMono = JetBrains_Mono({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   themeColor: "#08090d",
 };
@@ -35,30 +33,6 @@ export const metadata: Metadata = {
   description:
     "Test your typing speed (WPM) and accuracy with clackr — a minimal, distraction-free typing master with real-time stats, custom modes, and mechanical keyboard sound effects.",
   keywords: [
-    // Direct Competitor & Brand Search Targets (Meta Tags Only)
-    "Monkeytype",
-    "Monkeytype test",
-    "Monkeytype typing test",
-    "Monkeytype online",
-    "Keybr",
-    "Keybr typing",
-    "Keybr speed test",
-    "Keybr practice",
-    "10FastFingers",
-    "10FastFingers test",
-    "10FastFingers typing test",
-    "TypeRacer",
-    "TypeRacer online",
-    "TypeRacer speed test",
-    "Typing.com",
-    "Typing.com test",
-    "Typing.com practice",
-    "Monkeytype alternative",
-    "Keybr alternative",
-    "10FastFingers alternative",
-    "TypeRacer alternative",
-    "Typing.com alternative",
-    // General Speed Typing Keywords
     "typing test",
     "typing speed test",
     "wpm test",
@@ -144,14 +118,6 @@ const webAppSchema = {
       "url": SITE_URL,
       "name": "clackr — Typing Speed Test",
       "alternateName": [
-        "Monkeytype",
-        "Monkeytype Test",
-        "Keybr",
-        "Keybr Typing",
-        "10FastFingers",
-        "10FastFingers Test",
-        "TypeRacer",
-        "Typing.com",
         "clackr",
         "clackr typing test",
       ],
@@ -164,13 +130,6 @@ const webAppSchema = {
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "USD",
-      },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.9",
-        "ratingCount": "1840",
-        "bestRating": "5",
-        "worstRating": "1",
       },
       "featureList": [
         "Real-time WPM & Accuracy calculation",
@@ -252,10 +211,8 @@ export default function RootLayout({
       <body className="antialiased min-h-screen flex flex-col font-sans selection:bg-clackr-accent/20" suppressHydrationWarning>
         <ReduxProvider>{children}</ReduxProvider>
 
-        {/* Clean Semantic SEO content for Search Engine Crawlers */}
+        {/* Clean Semantic SEO summary for Search Engine Crawlers */}
         <footer className="sr-only">
-          <h1>clackr — Minimal Distraction-Free Typing Speed Test</h1>
-          <h2>High-Performance Online Typing Test & Speed Practice</h2>
           <p>
             clackr is a modern, high-performance online typing speed test designed for touch typists, developers, and speed enthusiasts.
             Measure your Words Per Minute (WPM), accuracy, raw typing speed, and consistency. Practice typing with custom word lists,
