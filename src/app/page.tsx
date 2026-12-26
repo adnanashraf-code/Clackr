@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "@/store/store";
@@ -171,6 +172,24 @@ export default function Home() {
           <VirtualKeyboard />
         </div>
       )}
+
+      {/* Subtle crawlable links (fade out completely while actively typing) */}
+      <nav
+        aria-label="Site resources"
+        className={`flex items-center justify-center gap-3 pt-1 font-mono text-[10px] text-clackr-muted/60 transition-opacity duration-300 select-none ${
+          status === "running" ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
+      >
+        <Link href="/guide" className="hover:text-clackr-fg transition-colors">
+          Guide &amp; FAQ
+        </Link>
+        <span aria-hidden="true" className="opacity-40">
+          ·
+        </span>
+        <Link href="/privacy" className="hover:text-clackr-fg transition-colors">
+          Privacy
+        </Link>
+      </nav>
 
       {/* Application Modals (mounted conditionally so chunks load only on open) */}
       {isSettingsOpen && (

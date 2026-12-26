@@ -1,27 +1,35 @@
 import type { Metadata } from "next";
 import ShareClient from "./ShareClient";
-
-const BASE_URL = "https://clackr-plum.vercel.app";
+import { SITE_URL } from "@/lib/siteConfig";
 
 /**
  * Static metadata for the /share route.
  * Always uses og.png as the social card image.
- * No redirect for bots — guarantees OG meta tags are served cleanly.
+ * Marked noindex because ShareClient redirects visitors back to /.
  */
 export const metadata: Metadata = {
-  title: "clackr — Typing Speed Test",
+  title: {
+    absolute: "clackr — Typing Speed Test",
+  },
   description:
     "Think you can beat my typing speed? Try clackr, a minimal distraction-free typing test.",
-  metadataBase: new URL(BASE_URL),
+  metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: `${SITE_URL}/`,
+  },
+  robots: {
+    index: false,
+    follow: true,
+  },
   openGraph: {
     title: "clackr — Typing Speed Test",
     description:
       "Think you can beat my typing speed? Try clackr, a minimal distraction-free typing test.",
-    url: `${BASE_URL}/share`,
+    url: `${SITE_URL}/share`,
     siteName: "clackr",
     images: [
       {
-        url: `${BASE_URL}/og.png?v=2`,
+        url: `${SITE_URL}/og.png?v=2`,
         width: 1200,
         height: 630,
         type: "image/png",
@@ -35,7 +43,7 @@ export const metadata: Metadata = {
     title: "clackr — Typing Speed Test",
     description:
       "Think you can beat my typing speed? Try clackr, a minimal distraction-free typing test.",
-    images: [`${BASE_URL}/og.png?v=2`],
+    images: [`${SITE_URL}/og.png?v=2`],
   },
 };
 

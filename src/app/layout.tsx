@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { ReduxProvider } from "@/store/provider";
+import { SITE_URL } from "@/lib/siteConfig";
 
 const fontSans = Inter({
   subsets: ["latin"],
@@ -22,8 +23,6 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: "#08090d",
 };
-
-const SITE_URL = "https://clackr-plum.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -103,9 +102,6 @@ export const metadata: Metadata = {
     shortcut: "/icon.png",
     apple: "/icon.png",
   },
-  verification: {
-    google: "google11e86a920a740421",
-  },
   manifest: "/manifest.webmanifest",
 };
 
@@ -126,7 +122,9 @@ const webAppSchema = {
         "Minimal, distraction-free typing speed test application with real-time WPM analytics, custom modes, and mechanical key sounds.",
       "applicationCategory": "EducationalApplication",
       "operatingSystem": "All",
+      "inLanguage": "en",
       "browserRequirements": "Requires JavaScript. Requires HTML5.",
+      "screenshot": `${SITE_URL}/og.png?v=2`,
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -151,30 +149,6 @@ const webAppSchema = {
         "name": "clackr",
         "url": SITE_URL,
       },
-    },
-    {
-      "@type": "FAQPage",
-      "@id": `${SITE_URL}/#faq`,
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "How is typing speed (WPM) calculated on clackr?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text":
-              "Words Per Minute (WPM) is calculated by taking the total number of correct characters typed divided by 5 (the standard word length unit) and dividing by time in minutes.",
-          },
-        },
-        {
-          "@type": "Question",
-          "name": "Is clackr free to use for typing practice?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text":
-              "Yes! clackr is 100% free, open, and distraction-free with no registration or account setup required.",
-          },
-        },
-      ],
     },
   ],
 };
