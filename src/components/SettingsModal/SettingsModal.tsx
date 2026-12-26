@@ -14,7 +14,7 @@ import {
   toggleConfetti,
 } from "@/store/settingsSlice";
 import { clearHistory } from "@/store/resultsSlice";
-import { X, Volume2, Eye, Trash2, Check } from "lucide-react";
+import { X, Volume2, Eye, Trash2, Check, ShieldCheck } from "lucide-react";
 import { useToast } from "@/components/Toast/ToastContext";
 import { useModalFocusTrap } from "@/hooks/useModalFocusTrap";
 
@@ -348,6 +348,20 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Section: Privacy & Analytics Notice */}
+          <div className="flex flex-col gap-2 border-t border-clackr-muted/10 pt-5">
+            <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-clackr-accent flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4" /> Privacy & Analytics
+            </h3>
+            <p className="font-sans text-[11px] text-clackr-muted leading-relaxed">
+              Your typing results, practice words, and settings stay locally in your browser.
+              Aggregate, cookieless traffic stats (page views and approximate country/region) are
+              measured via Vercel Web Analytics — no cookies, no personal tracking, and no GPS or
+              precise location access. Opening Settings also reads the anonymous global visit
+              counter.
+            </p>
           </div>
 
           {/* Section: Reset History */}

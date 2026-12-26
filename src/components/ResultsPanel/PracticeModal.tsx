@@ -27,16 +27,18 @@ export default function PracticeModal({ isOpen, onClose, thisTestWrongWords }: P
   useEffect(() => {
     if (!isOpen) return;
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("clackr_practice_words");
-      if (saved) {
-        try {
+      try {
+        const saved = localStorage.getItem("clackr_practice_words");
+        if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            setAllTimeWrongWords(parsed);
+            setAllTimeWrongWords(
+              parsed.filter((w): w is string => typeof w === "string" && w.trim().length > 0)
+            );
           }
-        } catch (e) {
-          console.error("Failed to parse practice words from localStorage:", e);
         }
+      } catch (e) {
+        console.error("Failed to read practice words from localStorage:", e);
       }
     }
   }, [isOpen]);

@@ -142,7 +142,11 @@ export default function ResultsPanel({ onRestart, onNextTest }: ResultsPanelProp
         if (saved) {
           try {
             const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) allTime = parsed;
+            if (Array.isArray(parsed)) {
+              allTime = parsed.filter(
+                (w): w is string => typeof w === "string" && w.trim().length > 0
+              );
+            }
           } catch (e) {
             console.error(e);
           }
@@ -196,8 +200,29 @@ export default function ResultsPanel({ onRestart, onNextTest }: ResultsPanelProp
   }, [finalWpm, finalRaw, accuracy, consistency, timeTaken, backspaceCount, mode, charStats]);
 
   const handleDownloadCSV = useCallback(() => {
+    const escapeCsvCell = (value: string | number): string => {
+      const str = String(value);
+      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
+
     const headers = "WPM,Raw,Accuracy,Consistency,Time,Fixes,Correct,Incorrect,Extra,Missed,Mode,Date\n";
-    const row = `${finalWpm},${finalRaw},${accuracy}%,${consistency}%,${timeTaken.toFixed(1)}s,${backspaceCount},${charStats.correct},${charStats.incorrect},${charStats.extra},${charStats.missed},${mode},"${new Date().toLocaleString()}"\n`;
+    const row = [
+      finalWpm,
+      finalRaw,
+      `${accuracy}%`,
+      `${consistency}%`,
+      `${timeTaken.toFixed(1)}s`,
+      backspaceCount,
+      charStats.correct,
+      charStats.incorrect,
+      charStats.extra,
+      charStats.missed,
+      mode,
+      new Date().toLocaleString(),
+    ]
+      .map(escapeCsvCell)
+      .join(",") + "\n";
     
     const blob = new Blob([headers + row], { type: "text/csv" });
     const url = URL.createObjectURL(blob);

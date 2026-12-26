@@ -6,8 +6,11 @@ build/
 # Node modules
 node_modules/
 
-# Local env files
-.env*.local
+# Local env files & keys
+.env*
+!.env.example
+*.pem
+*.key
 
 # Diagnostic reports and dev-only artifacts
 lib/diagnostic_report.json

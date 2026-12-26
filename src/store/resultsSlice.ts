@@ -21,6 +21,21 @@ const initialState: ResultsState = {
   highScore: 0,
 };
 
+function isValidResultSummary(item: unknown): item is TestResultSummary {
+  if (!item || typeof item !== "object") return false;
+  const r = item as Record<string, unknown>;
+  return (
+    typeof r.id === "string" &&
+    typeof r.mode === "string" &&
+    typeof r.configSummary === "string" &&
+    typeof r.wpm === "number" && Number.isFinite(r.wpm) &&
+    typeof r.rawWpm === "number" && Number.isFinite(r.rawWpm) &&
+    typeof r.accuracy === "number" && Number.isFinite(r.accuracy) &&
+    typeof r.consistency === "number" && Number.isFinite(r.consistency) &&
+    typeof r.timestamp === "number" && Number.isFinite(r.timestamp)
+  );
+}
+
 const resultsSlice = createSlice({
   name: "results",
   initialState,
@@ -85,9 +100,14 @@ const resultsSlice = createSlice({
           if (saved) {
             const parsed = JSON.parse(saved) as Partial<ResultsState>;
             if (parsed && Array.isArray(parsed.history)) {
-              state.history = parsed.history;
+              state.history = parsed.history.filter(isValidResultSummary).slice(0, 100);
             }
-            if (parsed && typeof parsed.highScore === "number") {
+            if (
+              parsed &&
+              typeof parsed.highScore === "number" &&
+              Number.isFinite(parsed.highScore) &&
+              parsed.highScore >= 0
+            ) {
               state.highScore = parsed.highScore;
             }
           }

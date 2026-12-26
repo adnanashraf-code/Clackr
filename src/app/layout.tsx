@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { ReduxProvider } from "@/store/provider";
 
@@ -181,10 +182,11 @@ const webAppSchema = {
 const themeScript = `
   (function() {
     try {
+      var allowed = ['midnight', 'carbon', 'serika', 'nord', 'sakura', 'monokai'];
       var saved = localStorage.getItem('clackr-settings');
       if (saved) {
         var state = JSON.parse(saved);
-        if (state && state.theme) {
+        if (state && typeof state.theme === 'string' && allowed.indexOf(state.theme) !== -1) {
           document.documentElement.setAttribute('data-theme', state.theme);
           return;
         }
@@ -205,11 +207,14 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(webAppSchema).replace(/</g, "\\u003c"),
+          }}
         />
       </head>
       <body className="antialiased min-h-screen flex flex-col font-sans selection:bg-clackr-accent/20" suppressHydrationWarning>
         <ReduxProvider>{children}</ReduxProvider>
+        <Analytics />
 
         {/* Clean Semantic SEO summary for Search Engine Crawlers */}
         <footer className="sr-only">
